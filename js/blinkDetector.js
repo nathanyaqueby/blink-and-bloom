@@ -252,12 +252,12 @@ class BlinkDetector {
     }
     
     setupFallbackMode() {
-        // In fallback mode, show a placeholder and add click listener
-        this.video.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+        // In fallback mode, show a simple placeholder without gradients
+        this.video.style.background = '#2c3e50';
         this.video.style.display = 'flex';
         this.video.style.alignItems = 'center';
         this.video.style.justifyContent = 'center';
-        this.video.innerHTML = '<div style="text-align: center; color: white; font-weight: bold; padding: 20px;">📷 Demo Mode<br><br>👁️ Click to Simulate Blinks!<br><br><small>Camera not available</small></div>';
+        this.video.innerHTML = '<div style="text-align: center; color: white; font-weight: bold; padding: 10px; font-size: 10px;">📷 Demo Mode<br><br>👁️ Click to Blink!<br><br><small>Camera not available</small></div>';
         this.video.style.cursor = 'pointer';
         
         // Add click listener for simulated blinks
@@ -564,6 +564,11 @@ class BlinkDetector {
                     
                     // Process blink using blend shape intensity
                     this.processBlinkWithBlendShapes(avgBlinkIntensity);
+                    
+                    // Process rotation detection if available (global instance from game)
+                    if (window.game && window.game.rotationDetector) {
+                        window.game.rotationDetector.processBlendShapes(blendShapes);
+                    }
                     
                     // Store for debug info
                     this.lastFaceDetected = true;

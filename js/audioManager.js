@@ -9,6 +9,8 @@ class AudioManager {
         this.sounds = {};
         this.isEnabled = true;
         this.volume = 0.7;
+        this.backgroundMusic = null;
+        this.musicVolume = 0.3;
         
         // Initialize Web Audio API
         this.initializeAudio();
@@ -21,7 +23,9 @@ class AudioManager {
             growth: { frequency: 600, duration: 0.3, type: 'triangle' },
             success: { frequency: 1000, duration: 0.4, type: 'square' },
             beat: { frequency: 440, duration: 0.1, type: 'sine' },
-            perfect: { frequency: 1200, duration: 0.2, type: 'triangle' }
+            perfect: { frequency: 1200, duration: 0.2, type: 'triangle' },
+            bugCapture: { frequency: 1400, duration: 0.6, type: 'sine' },
+            sparkle: { frequency: 2000, duration: 0.1, type: 'sine' }
         };
     }
     
@@ -144,6 +148,25 @@ class AudioManager {
         this.playSound('blink', 0.5, 0.3);
     }
     
+    playBugCaptureSound() {
+        // Magical ascending sequence for bug capture
+        const pitches = [1, 1.25, 1.5, 2];
+        pitches.forEach((pitch, index) => {
+            setTimeout(() => {
+                this.playSound('bugCapture', pitch, 0.6);
+            }, index * 150);
+        });
+        
+        // Add sparkle sounds
+        setTimeout(() => {
+            for (let i = 0; i < 4; i++) {
+                setTimeout(() => {
+                    this.playSound('sparkle', 0.8 + Math.random() * 0.4, 0.4);
+                }, i * 50);
+            }
+        }, 200);
+    }
+    
     // Ambient nature sounds (simplified)
     startAmbientMusic() {
         if (!this.isEnabled || !this.audioContext) return;
@@ -198,6 +221,53 @@ class AudioManager {
         }
     }
     
+    // Background music methods
+    async loadBackgroundMusic() {
+        if (!this.isEnabled) return;
+        
+        try {
+            await this.ensureAudioContext();
+            
+            this.backgroundMusic = new Audio('assets/audio/music_loop.mp3');
+            this.backgroundMusic.loop = true;
+            this.backgroundMusic.volume = this.musicVolume;
+            this.backgroundMusic.preload = 'auto';
+            
+            console.log('Background music loaded');
+        } catch (error) {
+            console.warn('Failed to load background music:', error);
+        }
+    }
+
+    async playBackgroundMusic() {
+        if (!this.isEnabled || !this.backgroundMusic) {
+            await this.loadBackgroundMusic();
+        }
+        
+        if (this.backgroundMusic && this.backgroundMusic.paused) {
+            try {
+                await this.backgroundMusic.play();
+                console.log('Background music started');
+            } catch (error) {
+                console.warn('Failed to play background music:', error);
+            }
+        }
+    }
+
+    stopBackgroundMusic() {
+        if (this.backgroundMusic && !this.backgroundMusic.paused) {
+            this.backgroundMusic.pause();
+            this.backgroundMusic.currentTime = 0;
+        }
+    }
+
+    setMusicVolume(volume) {
+        this.musicVolume = Math.max(0, Math.min(1, volume));
+        if (this.backgroundMusic) {
+            this.backgroundMusic.volume = this.musicVolume;
+        }
+    }
+
     setVolume(volume) {
         this.volume = Math.max(0, Math.min(1, volume));
         
@@ -208,15 +278,16 @@ class AudioManager {
             );
         }
     }
-    
+
     setEnabled(enabled) {
         this.isEnabled = enabled;
         if (!enabled) {
             this.stopAmbientMusic();
+            this.stopBackgroundMusic();
+        } else {
+            this.playBackgroundMusic();
         }
-    }
-    
-    // Initialize audio on first user interaction
+    }    // Initialize audio on first user interaction
     async initializeOnUserInteraction() {
         if (this.audioContext && this.audioContext.state === 'suspended') {
             await this.ensureAudioContext();
@@ -224,6 +295,9 @@ class AudioManager {
             // Play a tiny silent sound to "prime" the audio system
             this.playSound('blink', 1, 0.001);
         }
+        
+        // Start background music when user interacts
+        await this.playBackgroundMusic();
     }
 }
 

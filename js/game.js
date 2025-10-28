@@ -6,12 +6,16 @@
 class BlinkBloomGame {
     constructor() {
         this.blinkDetector = new BlinkDetector();
+        this.rotationDetector = new RotationDetector();
         this.gazeDetector = new GazeDetector();
         this.cameraUtils = new CameraUtils();
         this.garden = new Garden();
         this.gazeCursor = new GazeCursor();
         this.gazeDebugPanel = null;
         this.audioManager = new AudioManager();
+        this.bugManager = null; // Will be initialized when garden is ready
+        this.tutorialManager = new TutorialManager(this);
+        this.moleGuide = null; // Will be initialized when game starts
         this.gameState = 'menu'; // 'menu', 'playing', 'paused', 'complete'
         
         // Game session tracking
@@ -53,11 +57,21 @@ class BlinkBloomGame {
         this.currentGazeRegion = 'center';
         this.gazeInteractions = 0;
         
+        // Eye rotation tracking
+        this.rotationExercises = 0;
+        this.successfulRotations = 0;
+        this.bugsCaptured = 0;
+        
+        // Bug tracking
+        this.rotationsDetected = 0;
+        this.bugsCaptured = 0;
+        this.rotationInProgress = false;
+        
         // Daily Quest System
         this.dailyQuests = [
             {
                 id: 'grow_plants',
-                icon: '🌱',
+                icon: 'assets/ui/sprout.png',
                 text: 'Grow 5 plants',
                 target: 5,
                 current: 0,
@@ -66,7 +80,7 @@ class BlinkBloomGame {
             },
             {
                 id: 'bloom_flowers',
-                icon: '🌸',
+                icon: 'assets/ui/bloom.png',
                 text: 'Bloom 3 flowers',
                 target: 3,
                 current: 0,
@@ -75,21 +89,22 @@ class BlinkBloomGame {
             },
             {
                 id: 'garden_health',
-                icon: '💚',
+                icon: 'assets/ui/heart.png',
                 text: 'Maintain 80% garden health',
                 target: 80,
-                current: 0,
+                current: 100,
                 completed: false,
                 type: 'garden_health'
             },
+
             {
-                id: 'neck_exercise',
-                icon: '🧭',
-                text: 'Complete 3 wind exercises',
+                id: 'capture_bugs',
+                icon: 'assets/ui/bug.png',
+                text: 'Capture 3 bugs',
                 target: 3,
                 current: 0,
                 completed: false,
-                type: 'wind_alignment'
+                type: 'bug_capture'
             }
         ];
         this.gazeTargetedPlants = new Set();
@@ -102,30 +117,81 @@ class BlinkBloomGame {
         setTimeout(() => {
             this.updateQuestDisplay();
         }, 100);
+        
+        this.setupDebugKeys();
     }
     
     initializeEventListeners() {
         // Menu buttons
-        document.getElementById('start-game-btn').addEventListener('click', () => this.showGameScreen());
-        document.getElementById('mini-game-btn').addEventListener('click', () => this.showMiniGameScreen());
-        document.getElementById('settings-btn').addEventListener('click', () => this.showSettings());
-        document.getElementById('menu-btn').addEventListener('click', () => this.showMainMenu());
-        document.getElementById('back-to-menu-btn').addEventListener('click', () => this.showMainMenu());
+        const elements = [
+            'start-game-btn', 'mini-game-btn', 'settings-btn', 
+            'menu-btn', 'back-to-menu-btn', 'summary-back-to-menu-btn'
+        ];
+        
+        elements.forEach(id => {
+            const element = document.getElementById(id);
+            if (!element) {
+                console.error(`❌ Element with id '${id}' not found!`);
+            }
+        });
+        
+        // Add event listeners with null checking
+        const startGameBtn = document.getElementById('start-game-btn');
+        if (startGameBtn) startGameBtn.addEventListener('click', () => {
+            this.audioManager.initializeOnUserInteraction();
+            this.showGameScreen();
+        });
+        
+        const miniGameBtn = document.getElementById('mini-game-btn');
+        if (miniGameBtn) miniGameBtn.addEventListener('click', () => {
+            this.audioManager.initializeOnUserInteraction();
+            this.showMiniGameScreen();
+        });
+        
+        const settingsBtn = document.getElementById('settings-btn');
+        if (settingsBtn) settingsBtn.addEventListener('click', () => {
+            this.audioManager.initializeOnUserInteraction();
+            this.showSettings();
+        });
+        
+        const menuBtn = document.getElementById('menu-btn');
+        if (menuBtn) menuBtn.addEventListener('click', () => this.showMainMenu());
+        
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+        if (backToMenuBtn) backToMenuBtn.addEventListener('click', () => this.showMainMenu());
+        
+        const summaryBackToMenuBtn = document.getElementById('summary-back-to-menu-btn');
+        if (summaryBackToMenuBtn) summaryBackToMenuBtn.addEventListener('click', () => this.showMainMenu());
         
         // Start tips rotation
         this.initializeTips();
         
         // Control buttons
-        document.getElementById('start-btn').addEventListener('click', () => this.startGame());
-        document.getElementById('pause-btn').addEventListener('click', () => {
+        const startBtn = document.getElementById('start-btn');
+        if (startBtn) startBtn.addEventListener('click', () => this.startGame());
+        
+        const pauseBtn = document.getElementById('pause-btn');
+        if (pauseBtn) pauseBtn.addEventListener('click', () => {
             if (this.gameState === 'playing') {
                 this.pauseGame();
             } else if (this.gameState === 'paused') {
                 this.resumeGame();
             }
         });
-        document.getElementById('look-away-btn').addEventListener('click', () => this.startLookAwayBreak());
-        document.getElementById('new-session-btn').addEventListener('click', () => this.resetGame());
+        
+        // Tutorial buttons
+        const showGameTutorialBtn = document.getElementById('show-game-tutorial');
+        if (showGameTutorialBtn) showGameTutorialBtn.addEventListener('click', () => {
+            this.tutorialManager.showTutorial('game_basics');
+        });
+        
+        const showBugTutorialBtn = document.getElementById('show-bug-tutorial');
+        if (showBugTutorialBtn) showBugTutorialBtn.addEventListener('click', () => {
+            this.tutorialManager.showTutorial('bug_capture');
+        });
+        
+        const newSessionBtn = document.getElementById('new-session-btn');
+        if (newSessionBtn) newSessionBtn.addEventListener('click', () => this.resetGame());
         
         // Add toggle-gaze-btn event listener only if element exists
         const toggleGazeBtn = document.getElementById('toggle-gaze-btn');
@@ -160,6 +226,9 @@ class BlinkBloomGame {
             closeSettingsBtn.addEventListener('click', () => this.hideSettings());
         }
         
+        // Add audio controls
+        this.setupAudioControls();
+        
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
             switch(e.key) {
@@ -189,6 +258,22 @@ class BlinkBloomGame {
         if (this.gameState === 'playing') {
             this.pauseGame();
         }
+        
+        // Stop any active mini-game (like symphony)
+        if (this.symphonyState) {
+            if (this.symphonyState.isActive) {
+                this.symphonyState.isActive = false;
+            }
+            if (this.symphonyState.beatInterval) {
+                clearInterval(this.symphonyState.beatInterval);
+                this.symphonyState.beatInterval = null;
+            }
+        }
+        
+        // Reset main menu mole dialogue
+        if (window.mainMenuMole) {
+            window.mainMenuMole.reset();
+        }
     }
     
     showGameScreen() {
@@ -214,12 +299,93 @@ class BlinkBloomGame {
         // Show debug panels
         const debugPanels = document.getElementById('debug-panels');
         debugPanels.classList.remove('hidden');
+        
+        // Update audio control states
+        this.updateAudioControlStates();
     }
     
     hideSettings() {
         // Hide debug panels
         const debugPanels = document.getElementById('debug-panels');
         debugPanels.classList.add('hidden');
+    }
+    
+    setupAudioControls() {
+        // Master volume control
+        const masterVolumeSlider = document.getElementById('master-volume');
+        const masterVolumeValue = document.getElementById('master-volume-value');
+        
+        if (masterVolumeSlider && masterVolumeValue) {
+            masterVolumeSlider.addEventListener('input', (e) => {
+                const volume = parseInt(e.target.value) / 100;
+                this.audioManager.setVolume(volume);
+                masterVolumeValue.textContent = `${e.target.value}%`;
+            });
+        }
+        
+        // Music volume control
+        const musicVolumeSlider = document.getElementById('music-volume');
+        const musicVolumeValue = document.getElementById('music-volume-value');
+        
+        if (musicVolumeSlider && musicVolumeValue) {
+            musicVolumeSlider.addEventListener('input', (e) => {
+                const volume = parseInt(e.target.value) / 100;
+                this.audioManager.setMusicVolume(volume);
+                musicVolumeValue.textContent = `${e.target.value}%`;
+            });
+        }
+        
+        // Audio enable/disable buttons
+        const audioEnableBtn = document.getElementById('audio-enable-btn');
+        const audioDisableBtn = document.getElementById('audio-disable-btn');
+        
+        if (audioEnableBtn && audioDisableBtn) {
+            audioEnableBtn.addEventListener('click', () => {
+                this.audioManager.setEnabled(true);
+                audioEnableBtn.classList.add('hidden');
+                audioDisableBtn.classList.remove('hidden');
+            });
+            
+            audioDisableBtn.addEventListener('click', () => {
+                this.audioManager.setEnabled(false);
+                audioEnableBtn.classList.remove('hidden');
+                audioDisableBtn.classList.add('hidden');
+            });
+        }
+    }
+    
+    updateAudioControlStates() {
+        // Update volume sliders
+        const masterVolumeSlider = document.getElementById('master-volume');
+        const masterVolumeValue = document.getElementById('master-volume-value');
+        const musicVolumeSlider = document.getElementById('music-volume');
+        const musicVolumeValue = document.getElementById('music-volume-value');
+        
+        if (masterVolumeSlider && masterVolumeValue) {
+            const masterVolume = Math.round(this.audioManager.volume * 100);
+            masterVolumeSlider.value = masterVolume;
+            masterVolumeValue.textContent = `${masterVolume}%`;
+        }
+        
+        if (musicVolumeSlider && musicVolumeValue) {
+            const musicVolume = Math.round(this.audioManager.musicVolume * 100);
+            musicVolumeSlider.value = musicVolume;
+            musicVolumeValue.textContent = `${musicVolume}%`;
+        }
+        
+        // Update enable/disable button states
+        const audioEnableBtn = document.getElementById('audio-enable-btn');
+        const audioDisableBtn = document.getElementById('audio-disable-btn');
+        
+        if (audioEnableBtn && audioDisableBtn) {
+            if (this.audioManager.isEnabled) {
+                audioEnableBtn.classList.add('hidden');
+                audioDisableBtn.classList.remove('hidden');
+            } else {
+                audioEnableBtn.classList.remove('hidden');
+                audioDisableBtn.classList.add('hidden');
+            }
+        }
     }
     
     hideAllScreens() {
@@ -683,6 +849,30 @@ class BlinkBloomGame {
             this.handleHeadDirectionChange(newDirection, previousDirection, details);
         };
         
+        // Rotation detection callbacks
+        this.rotationDetector.setCallbacks({
+            onRotationStarted: () => {
+                console.log('🔄 Rotation started');
+                this.rotationInProgress = true;
+                
+                // No progress indicators to reset since we removed them
+            },
+            onRotationProgress: (progress, sequenceLength) => {
+                const progressPercent = (progress * 100).toFixed(0);
+                console.log(`🔄 Rotation progress: ${progressPercent}%`);
+                
+
+            },
+            onRotationCompleted: (direction, totalRotations) => {
+                console.log(`✅ Rotation completed! Direction: ${direction}`);
+                this.rotationExercises++;
+                this.successfulRotations++;
+                this.handleRotationCompleted(direction, totalRotations);
+                
+
+            }
+        });
+        
         this.gazeDetector.onError = (error) => {
             console.warn('Gaze detection error:', error);
             // Don't stop the game for gaze errors, just log them
@@ -776,16 +966,14 @@ class BlinkBloomGame {
         // Reset garden
         this.garden.reset();
         
-        // Set up garden callbacks for quest tracking
+        // Set up garden callbacks for quest tracking and mole guide
         this.garden.onPlantBloomed = (plant) => {
             console.log('🌸 Plant bloomed!', plant);
             this.updateQuestProgress('plant_bloom', 1);
+            if (this.moleGuide) this.moleGuide.onPlantBloomed(plant);
         };
         
-        this.garden.onWindAlignmentSuccess = () => {
-            console.log('🧭 Successful wind alignment - neck exercise completed!');
-            this.updateQuestProgress('wind_alignment', 1);
-        };
+
         
         // Start garden health decay when session begins
         this.garden.startHealthDecay();
@@ -806,8 +994,40 @@ class BlinkBloomGame {
             callbackType: typeof this.blinkDetector.onBlinkDetected
         });
         
+        // Initialize bug manager
+        const gardenGrid = document.getElementById('garden-grid');
+        if (!this.bugManager) {
+            this.bugManager = new BugManager(gardenGrid);
+            // Set up tutorial callback for first bug spawn
+            this.bugManager.onFirstBugSpawn = () => {
+                console.log('🐌 First bug spawn callback triggered!');
+                this.tutorialManager.onFirstBugSpawn();
+                // Also trigger mole guide explanation
+                if (this.moleGuide) {
+                    console.log('🐭 Triggering mole guide first bug explanation');
+                    this.moleGuide.onFirstBugSpawn();
+                } else {
+                    console.warn('🐭 Mole guide not available for first bug spawn');
+                }
+            };
+        }
+        
+        // Initialize mole guide
+        if (!this.moleGuide) {
+            this.moleGuide = new MoleGuide();
+            this.moleGuide.connectToGarden(this.garden);
+            this.moleGuide.connectToGame(this);
+            this.moleGuide.onSessionStart();
+            
+            // Track garden health changes for mole guide feedback
+            this.lastGardenHealth = this.garden.getGardenStats().overallHealth;
+            
+            console.log('🐭 Mole guide initialized and connected to garden systems');
+        }
+        
         // Start detection and timers
         this.blinkDetector.startDetection();
+        this.rotationDetector.startDetection();
         
         // Auto-enable gaze detection for head/neck tracking
         if (!this.gazeEnabled) {
@@ -816,11 +1036,10 @@ class BlinkBloomGame {
         
         if (this.gazeEnabled && this.gazeDetector.isInitialized) {
             this.gazeDetector.startDetection();
-            // Start wind system for neck exercise gameplay
-            this.startWindSystem();
         }
         this.startGameTimer();
         this.startSessionTimer();
+        this.startAnimationLoop();
         
         // Update UI
         this.updateUI();
@@ -828,6 +1047,9 @@ class BlinkBloomGame {
         
         // Initialize quest display
         this.updateQuestDisplay();
+        
+        // Show tutorial for first-time players
+        this.tutorialManager.onFirstGameStart();
         
         console.log('Game started successfully!');
     }
@@ -839,7 +1061,7 @@ class BlinkBloomGame {
         this.pauseStartTime = Date.now();
         this.blinkDetector.stopDetection();
         this.garden.stopHealthDecay();
-        this.stopWindSystem(); // Stop wind system when paused
+
         
         // Clear timers
         if (this.gameTimer) {
@@ -870,7 +1092,6 @@ class BlinkBloomGame {
         // Restart gaze detection and wind system if enabled
         if (this.gazeEnabled && this.gazeDetector.isInitialized) {
             this.gazeDetector.startDetection();
-            this.startWindSystem();
         }
         this.garden.startHealthDecay();
         this.startGameTimer();
@@ -918,6 +1139,37 @@ class BlinkBloomGame {
         this.sessionTimer = setTimeout(() => {
             this.endGame();
         }, this.sessionDuration);
+    }
+    
+    startAnimationLoop() {
+        // Create a 60 FPS animation loop for smooth bug animations and other updates
+        const animate = () => {
+            if (this.gameState === 'playing' && this.bugManager) {
+                this.bugManager.update();
+            }
+            requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+        console.log('🎬 Animation loop started');
+    }
+    
+    setupDebugKeys() {
+        document.addEventListener('keydown', (event) => {
+            // Only work when game is not in input mode
+            if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
+            
+            if (event.key === 't' || event.key === 'T') {
+                console.log('🎓 Testing tutorial system...');
+                this.tutorialManager.forceShowTutorial('game_basics');
+            } else if (event.key === 'b' || event.key === 'B') {
+                console.log('🐌 Testing bug tutorial...');
+                this.tutorialManager.forceShowTutorial('bug_capture');
+            } else if (event.key === 'r' || event.key === 'R') {
+                console.log('🔄 Resetting tutorials...');
+                this.tutorialManager.resetTutorials();
+            }
+        });
+        console.log('🎮 Debug keys: T=Game Tutorial, B=Bug Tutorial, R=Reset Tutorials');
     }
     
     restartSessionTimer() {
@@ -968,10 +1220,36 @@ class BlinkBloomGame {
         // Water plants in garden
         const plantsWatered = this.garden.waterPlants();
         
+        // Attempt to capture bugs if rotation was recently detected
+        let bugsCaptured = 0;
+        if (this.bugManager) {
+            // Always try to capture bugs when blinking, regardless of rotation state for now
+            const capturableBugs = this.bugManager.getCapturableBugs();
+            console.log(`🎯 Blink detected! Capturable bugs: ${capturableBugs.length}, Rotation in progress: ${this.rotationInProgress}`);
+            
+            if (capturableBugs.length > 0) {
+                bugsCaptured = this.bugManager.onBlinkDetected();
+                if (bugsCaptured > 0) {
+                    this.bugsCaptured += bugsCaptured;
+                    this.updateQuestProgress('bug_capture', bugsCaptured);
+                    console.log(`🏆 Captured ${bugsCaptured} bugs! Total: ${this.bugsCaptured}`);
+                    
+                    // Trigger first capture tutorial
+                    this.tutorialManager.onFirstBugCaptured();
+                    
+                    // Notify mole guide of bug capture
+                    if (this.moleGuide) this.moleGuide.onBugCaptured('snail');
+                }
+            }
+        }
+        
         // Play audio feedback
         this.audioManager.playBlinkSound();
         if (plantsWatered > 0) {
             setTimeout(() => this.audioManager.playWaterSound(), 100);
+        }
+        if (bugsCaptured > 0) {
+            setTimeout(() => this.audioManager.playWaterSound(), 200); // Different sound for bug capture
         }
         
         // Calculate blink rate (blinks per minute)
@@ -999,6 +1277,30 @@ class BlinkBloomGame {
         } else {
             this.consecutiveFaceLoss = 0;
         }
+    }
+    
+    handleRotationCompleted(direction, totalRotations) {
+        if (this.gameState !== 'playing') return;
+        
+        console.log(`🔄 Eye rotation detected! Direction: ${direction}, Total: ${totalRotations}`);
+        
+        this.rotationsDetected++;
+        this.rotationInProgress = true; // Keep this true for the capture window
+        
+        // Make nearby bugs capturable
+        if (this.bugManager) {
+            const capturableCount = this.bugManager.onRotationDetected();
+            console.log(`🎯 Made ${capturableCount} bugs capturable`);
+            
+            // Reset rotation in progress after a short delay to allow blink capture
+            setTimeout(() => {
+                this.rotationInProgress = false;
+                console.log('⏰ Rotation capture window expired');
+            }, 3000); // 3 second window to blink after rotation
+        }
+        
+        // Play audio feedback for rotation
+        this.audioManager.playWaterSound(); // Reuse water sound or add new rotation sound
     }
     
     startLookAwayBreak() {
@@ -1052,29 +1354,35 @@ class BlinkBloomGame {
     
     showLookAwayBreakUI() {
         const lookAwayBtn = document.getElementById('look-away-btn');
-        lookAwayBtn.textContent = 'Looking Away... ✨';
-        lookAwayBtn.style.background = '#4169E1';
-        lookAwayBtn.style.color = 'white';
-        lookAwayBtn.disabled = true;
+        if (lookAwayBtn) {
+            lookAwayBtn.textContent = 'Looking Away... ✨';
+            lookAwayBtn.style.background = '#4169E1';
+            lookAwayBtn.style.color = 'white';
+            lookAwayBtn.disabled = true;
+        }
         
         // Show countdown if desired
-        let countdown = this.lookAwayDuration / 1000;
-        const countdownInterval = setInterval(() => {
-            countdown--;
-            lookAwayBtn.textContent = `Looking Away... ${countdown}s ✨`;
-            
-            if (countdown <= 0) {
-                clearInterval(countdownInterval);
-            }
-        }, 1000);
+        if (lookAwayBtn) {
+            let countdown = this.lookAwayDuration / 1000;
+            const countdownInterval = setInterval(() => {
+                countdown--;
+                lookAwayBtn.textContent = `Looking Away... ${countdown}s ✨`;
+                
+                if (countdown <= 0) {
+                    clearInterval(countdownInterval);
+                }
+            }, 1000);
+        }
     }
     
     hideLookAwayBreakUI() {
         const lookAwayBtn = document.getElementById('look-away-btn');
-        lookAwayBtn.textContent = 'Take a Look-Away Break';
-        lookAwayBtn.style.background = '#87CEEB';
-        lookAwayBtn.style.color = '#2F4F2F';
-        lookAwayBtn.disabled = false;
+        if (lookAwayBtn) {
+            lookAwayBtn.textContent = 'Take a Look-Away Break';
+            lookAwayBtn.style.background = '#87CEEB';
+            lookAwayBtn.style.color = '#2F4F2F';
+            lookAwayBtn.disabled = false;
+        }
     }
     
     endGame() {
@@ -1085,7 +1393,7 @@ class BlinkBloomGame {
         // Stop all timers and detection
         this.blinkDetector.stopDetection();
         this.garden.stopHealthDecay();
-        this.stopWindSystem(); // Stop wind system when game ends
+
         
         if (this.gameTimer) {
             clearInterval(this.gameTimer);
@@ -1110,7 +1418,7 @@ class BlinkBloomGame {
         // Calculate session stats
         const sessionDurationMinutes = (Date.now() - this.sessionStartTime) / 60000;
         const gardenStats = this.garden.getGardenStats();
-        const windStats = this.garden.getWindStats();
+
         const healthScore = this.calculateHealthScore();
         
         // Generate summary HTML with organized multi-column sections
@@ -1153,18 +1461,23 @@ class BlinkBloomGame {
                 </div>
             </div>
             
-            <!-- Exercise Section -->
+            <!-- Eye Exercise Section -->
             <div class="summary-section">
-                <h3>🧭 Exercise Stats</h3>
+                <h3>👁️ Eye Exercises</h3>
                 <div class="summary-stat">
-                    <h4>Wind Events</h4>
-                    <div class="value">${windStats.totalWindEvents}</div>
+                    <h4>Rotation Exercises</h4>
+                    <div class="value">${this.rotationExercises}</div>
                 </div>
                 <div class="summary-stat">
-                    <h4>Neck Exercise Success</h4>
-                    <div class="value">${(windStats.recentAlignmentRate * 100).toFixed(0)}%</div>
+                    <h4>Bugs Captured</h4>
+                    <div class="value">${this.bugsCaptured}</div>
+                </div>
+                <div class="summary-stat">
+                    <h4>Success Rate</h4>
+                    <div class="value">${this.rotationExercises > 0 ? Math.round((this.bugsCaptured / this.rotationExercises) * 100) : 0}%</div>
                 </div>
             </div>
+
         `;
         
         // Add daily quest summary
@@ -1184,7 +1497,7 @@ class BlinkBloomGame {
                         const progressText = quest.type === 'garden_health' ? `${quest.current}%` : `${quest.current}/${quest.target}`;
                         return `
                             <div class="quest-item-summary">
-                                <span>${statusIcon} ${quest.icon} ${quest.text}</span>
+                                <span>${statusIcon} <img src="${quest.icon}" alt="" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; image-rendering: pixelated;"> ${quest.text}</span>
                                 <span class="quest-progress">${progressText}</span>
                             </div>
                         `;
@@ -1217,7 +1530,13 @@ class BlinkBloomGame {
         // Update blink counter with explicit logging for debugging
         const blinkCounterElement = document.getElementById('blink-counter');
         if (blinkCounterElement) {
-            blinkCounterElement.textContent = `Blinks: ${this.sessionBlinks}`;
+            // Preserve the eye icon and update only the text
+            const eyeIcon = blinkCounterElement.querySelector('.header-icon');
+            if (eyeIcon) {
+                blinkCounterElement.innerHTML = `<img src="assets/ui/eye.png" alt="Eye" class="header-icon"> Blinks: ${this.sessionBlinks}`;
+            } else {
+                blinkCounterElement.textContent = `Blinks: ${this.sessionBlinks}`;
+            }
             console.log('UI updated - Session blinks:', this.sessionBlinks);
         } else {
             console.warn('Blink counter element not found!');
@@ -1251,6 +1570,14 @@ class BlinkBloomGame {
             
             // Update garden status text
             this.updateGardenStatusText(gardenStats);
+            
+            // Notify mole guide of garden health changes
+            if (this.moleGuide && this.lastGardenHealth !== undefined) {
+                if (Math.abs(gardenStats.overallHealth - this.lastGardenHealth) > 10) {
+                    this.moleGuide.onGardenHealthChange(gardenStats.overallHealth);
+                    this.lastGardenHealth = gardenStats.overallHealth;
+                }
+            }
         }
         
         // Update sidebar stats
@@ -1278,25 +1605,25 @@ class BlinkBloomGame {
                 startBtn.textContent = 'Start Garden Session';
                 startBtn.disabled = false;
                 pauseBtn.disabled = true;
-                lookAwayBtn.disabled = true;
+                if (lookAwayBtn) lookAwayBtn.disabled = true;
                 break;
             case 'playing':
                 startBtn.textContent = 'Restart Session';
                 startBtn.disabled = false;
                 pauseBtn.textContent = 'Pause';
                 pauseBtn.disabled = false;
-                lookAwayBtn.disabled = this.isOnLookAwayBreak;
+                if (lookAwayBtn) lookAwayBtn.disabled = this.isOnLookAwayBreak;
                 break;
             case 'paused':
                 pauseBtn.textContent = 'Resume';
                 pauseBtn.disabled = false;
-                lookAwayBtn.disabled = true;
+                if (lookAwayBtn) lookAwayBtn.disabled = true;
                 break;
             case 'complete':
                 startBtn.textContent = 'Start New Session';
                 startBtn.disabled = false;
                 pauseBtn.disabled = true;
-                lookAwayBtn.disabled = true;
+                if (lookAwayBtn) lookAwayBtn.disabled = true;
                 break;
         }
         
@@ -1901,34 +2228,12 @@ class BlinkBloomGame {
                 <div>Current: ${directionEmoji[direction]} ${direction.charAt(0).toUpperCase() + direction.slice(1)}</div>
                 <div>Stability: ${details.stability ? '✅' : '⏳'}</div>
                 <div>Confidence: ${(details.confidence * 100).toFixed(1)}%</div>
-                <div>Wind Status: ${this.garden.windSystem.active ? 
-                    (this.garden.windSystem.isAligned ? '✅ Aligned' : '⚠️ Misaligned') : 
-                    '💤 No Wind'}</div>
+
             `;
         }
     }
     
-    startWindSystem() {
-        // Start the wind direction gameplay system
-        console.log('🌪️ Attempting to start wind system...', {
-            gameState: this.gameState,
-            gazeEnabled: this.gazeEnabled,
-            gazeInitialized: this.gazeDetector.isInitialized
-        });
-        
-        if (this.gameState === 'playing' && this.gazeEnabled) {
-            this.garden.windSystem.active = true;
-            this.garden.startWindSystem();
-            console.log('🌪️ Wind system activated for neck exercise gameplay');
-        } else {
-            console.warn('🌪️ Wind system not started - requirements not met');
-        }
-    }
-    
-    stopWindSystem() {
-        this.garden.stopWindSystem();
-        console.log('🌪️ Wind system deactivated');
-    }
+
 
     toggleGazeCalibration() {
         if (!this.gazeEnabled || !this.gazeDetector.isInitialized) {
@@ -2165,7 +2470,7 @@ class BlinkBloomGame {
         `;
         notification.innerHTML = `
             <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 18px;">${quest.icon}</span>
+                <img src="${quest.icon}" alt="" style="width: 24px; height: 24px; image-rendering: pixelated;">
                 <div>
                     <div style="font-weight: bold;">Quest Complete!</div>
                     <div style="font-size: 12px; opacity: 0.9;">${quest.text}</div>
@@ -2203,6 +2508,19 @@ class BlinkBloomGame {
         }, 3000);
     }
     
+    // Get session statistics for mole guide contextual help
+    getSessionStats() {
+        return {
+            sessionBlinks: this.sessionBlinks,
+            blinkRate: this.blinkRate,
+            bugsActive: this.bugManager ? this.bugManager.bugs.length : 0,
+            sessionTime: this.sessionStartTime ? Date.now() - this.sessionStartTime : 0,
+            lookAwayBreaks: this.lookAwayBreaks,
+            plantsGrown: this.plantsGrown,
+            plantsBloom: this.plantsBloom
+        };
+    }
+
     // Cleanup method
     destroy() {
         if (this.gameTimer) clearInterval(this.gameTimer);
@@ -2211,6 +2529,7 @@ class BlinkBloomGame {
         
         this.blinkDetector.destroy();
         this.garden.destroy();
+        if (this.moleGuide) this.moleGuide.destroy();
     }
 }
 
@@ -2220,6 +2539,7 @@ let game;
 document.addEventListener('DOMContentLoaded', () => {
     console.log('Initializing Blink & Bloom game...');
     game = new BlinkBloomGame();
+    window.game = game; // Make game globally available
     
     // Add visibility change handler to pause game when tab is not visible
     document.addEventListener('visibilitychange', () => {

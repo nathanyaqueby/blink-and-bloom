@@ -15,9 +15,9 @@ class Garden {
     constructor() {
         this.plants = [];
         this.gardenGrid = document.getElementById('garden-grid');
-        this.gridWidth = 10;
+        this.gridWidth = 12;
         this.gridHeight = 8;
-        this.maxPlants = 20; // Increase plants for larger grid
+        this.maxPlants = 8; // Reduced plants for smaller planting area (3 plantable slots)
         this.baseHealth = 100;
         this.currentHealth = this.baseHealth;
         this.healthDecayRate = 0.5; // Health lost per second without blinks
@@ -125,12 +125,12 @@ class Garden {
     }
     
     isPlantable(plantId) {
-        // Check if this slot is in the dark earth planting area (3x3 grid inside border)
-        // Using 1-based indexing to match CSS nth-child selectors
+        // Check if this slot is in the dark earth planting area (1x3 grid inside border)
+        // Using 0-based indexing for JavaScript array access
         const earthTilePositions = [
-            33, 34, 35, // Row 4 (inside the border) - CSS nth-child(34-36)
-            43, 44, 45, // Row 5 (inside the border) - CSS nth-child(44-46)
-            53, 54, 55  // Row 6 (inside the border) - CSS nth-child(54-56)
+            40,41,42, // Row 4 (inside the border) - CSS nth-child(41) in 12-column grid
+            52,53,54, // Row 5 (inside the border) - CSS nth-child(53) in 12-column grid
+            64,65,66  // Row 6 (inside the border) - CSS nth-child(65) in 12-column grid
         ];
         return earthTilePositions.includes(plantId);
     }
@@ -171,12 +171,12 @@ class Garden {
     
     plantSeeds(count) {
         let planted = 0;
-        // Only allow planting in the central dark earth rectangle (3x3 = 9 spots)
+        // Only allow planting in the central dark earth rectangle (1x3 = 3 spots)
         // Using 0-based indexing for JavaScript array access (CSS nth-child is 1-based)
         const earthTilePositions = [
-            33, 34, 35, // Row 4 (inside the border) - maps to CSS nth-child(34-36)
-            43, 44, 45, // Row 5 (inside the border) - maps to CSS nth-child(44-46)
-            53, 54, 55  // Row 6 (inside the border) - maps to CSS nth-child(54-56)
+            40,41,42, // Row 4 (inside the border) - maps to CSS nth-child(41) in 12-column grid
+            52,53,54, // Row 5 (inside the border) - maps to CSS nth-child(53) in 12-column grid
+            64,65,66  // Row 6 (inside the border) - maps to CSS nth-child(65) in 12-column grid
         ];
         
         // Shuffle the earth positions for random planting
@@ -816,14 +816,12 @@ class Garden {
     }
     
     getWindStats() {
-        const recentWinds = this.windSystem.windHistory.slice(-10); // Last 10 wind events
-        const alignedCount = recentWinds.filter(w => w.wasAligned).length;
-        
+        // Wind system removed - return empty stats for compatibility
         return {
-            totalWindEvents: this.windSystem.windHistory.length,
-            recentAlignmentRate: recentWinds.length ? (alignedCount / recentWinds.length) : 0,
-            currentWindDirection: this.windSystem.currentDirection,
-            isCurrentlyAligned: this.windSystem.isAligned
+            totalWindEvents: 0,
+            recentAlignmentRate: 0,
+            currentWindDirection: null,
+            isCurrentlyAligned: false
         };
     }
 }

@@ -60,16 +60,15 @@
         <div id="main-menu" class="screen">
             <div class="menu-panel">
                 <div class="logo-title">
-                    <img src="assets/ui/bloom_logo.png" alt="Blink & Bloom Logo" class="game-logo">
-                    <h1>Blink & Bloom</h1>
+                    <img src="assets/ui/logo_big.png" alt="Blink & Bloom" class="game-logo-full">
                 </div>
-                <p class="subtitle">Eye Health meets Garden Care</p>
+                <p class="subtitle">Eye health meets garden care</p>
                 
                 <div class="menu-description">
                     <p>🔍 Blink naturally to water your plants</p>
                     <p>👀 Take breaks to trigger rain showers</p>
                     <p>🌿 Keep your garden thriving for 3 minutes!</p>
-                    <p><strong>🕐 Each session lasts 3 minutes</strong></p>
+                    <p>🕐 Each session lasts 3 minutes</p>
                 </div>
 
                 <div class="menu-buttons">
@@ -77,11 +76,16 @@
                     <button id="mini-game-btn" class="menu-btn">🎯 Mini-Game</button>
                     <button id="settings-btn" class="menu-btn">⚙️ Settings</button>
                 </div>
-
-                <div class="health-info">
-                    <p><strong>💡 Did you know?</strong></p>
-                    <p>People blink 60% less when looking at screens!</p>
-                    <p>This game helps restore healthy blinking patterns.</p>
+            </div>
+            
+            <!-- Mole Character for Main Menu - Bottom Left -->
+            <div class="mole-menu-character">
+                <img src="assets/mole/mole.png.png" alt="Molly the Mole" class="mole-menu-image">
+                <div class="mole-menu-speech">
+                    <p id="mole-speech-text">Welcome, surface dweller! Ready to help save our magical garden?</p>
+                    <div class="mole-speech-buttons" id="mole-speech-buttons">
+                        <button id="mole-next-btn" class="mole-btn">Tell me more! 🌱</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -90,13 +94,14 @@
         <div id="game-screen" class="screen hidden">
             <header id="game-header">
                 <div class="header-left">
-                    <img src="assets/ui/bloom_logo.png" alt="Logo" class="header-logo">
-                    <h1>Blink & Bloom</h1>
+                    <img src="assets/ui/blink_and_bloom_logo.png" alt="Blink & Bloom" class="header-logo-full">
                 </div>
                 <div class="header-stats">
-                    <span id="blink-counter">Blinks: 0</span>
+                    <span id="blink-counter">
+                        <img src="assets/ui/eye.png" alt="Eye" class="header-icon"> Blinks: 0
+                    </span>
                     <div id="day-clock" title="Time Remaining">
-                        <div class="sun-icon">☀️</div>
+                        <img src="assets/ui/day.png" alt="Day" class="sun-icon">
                         <div class="clock-progress">
                             <div id="clock-fill"></div>
                         </div>
@@ -140,8 +145,13 @@
                         <h3>🎮 Controls</h3>
                         <button id="start-btn">🌱 Start Garden</button>
                         <button id="pause-btn" disabled>⏸️ Pause</button>
-                        <button id="look-away-btn">👀 Look Away Break</button>
                         <!-- Gaze detection is now automatic when game starts -->
+                        <hr class="controls-separator">
+                        <h4 class="tutorial-section-label">Tutorials</h4>
+                        <div class="tutorial-controls">
+                            <button id="show-game-tutorial" class="tutorial-btn">📖 Game</button>
+                            <button id="show-bug-tutorial" class="tutorial-btn">🐌 Bugs</button>
+                        </div>
                     </div>
 
                     <div id="info-panel">
@@ -166,23 +176,24 @@
                         <h3>📋 Daily Quests</h3>
                         <div id="quest-list">
                             <div class="quest-item">
-                                <span class="quest-icon">🌱</span>
+                                <img class="quest-icon" src="assets/ui/sprout.png" alt="Sprout">
                                 <span class="quest-text">Grow 5 plants</span>
                                 <span class="quest-progress">0/5</span>
                             </div>
                             <div class="quest-item">
-                                <span class="quest-icon">🌸</span>
+                                <img class="quest-icon" src="assets/ui/bloom.png" alt="Bloom">
                                 <span class="quest-text">Bloom 3 flowers</span>
                                 <span class="quest-progress">0/3</span>
                             </div>
                             <div class="quest-item">
-                                <span class="quest-icon">💚</span>
+                                <img class="quest-icon" src="assets/ui/heart.png" alt="Heart">
                                 <span class="quest-text">Maintain 80% garden health</span>
                                 <span class="quest-progress">0/80</span>
                             </div>
+
                             <div class="quest-item">
-                                <span class="quest-icon">🧭</span>
-                                <span class="quest-text">Complete 3 wind exercises</span>
+                                <img class="quest-icon" src="assets/ui/bug.png" alt="Bug">
+                                <span class="quest-text">Capture 3 bugs</span>
                                 <span class="quest-progress">0/3</span>
                             </div>
                         </div>
@@ -210,6 +221,14 @@
             <div id="mini-game-container">
                 <!-- Mini-game content will be loaded here -->
             </div>
+            
+            <!-- Mole Character for Mini-Game -->
+            <div class="mole-minigame-character">
+                <img src="assets/mole/mole.png.png" alt="Molly the Mole" class="mole-minigame-image">
+                <div class="mole-minigame-speech">
+                    <p>Practice your eye exercises here! Blink when you see the targets!</p>
+                </div>
+            </div>
         </div>
 
         <!-- Session Summary Modal -->
@@ -218,8 +237,8 @@
                 <h2>Session Complete! 🌸</h2>
                 <div id="summary-stats"></div>
                 <div class="modal-buttons">
-                    <button id="new-session-btn" class="menu-btn primary">New Session</button>
-                    <button id="back-to-menu-btn" class="menu-btn">Main Menu</button>
+                    <!-- <button id="new-session-btn" class="menu-btn primary">New Session</button> -->
+                    <button id="new-session-btn" class="menu-btn">Main Menu</button>
                 </div>
             </div>
         </div>
@@ -227,7 +246,7 @@
         <!-- Debug/Settings panels (initially hidden) -->
         <div id="debug-panels" class="hidden">
             <button id="close-settings-btn" class="close-button">✖️ Close</button>
-            <button id="calibrate-gaze-btn">🎯 Calibrate</button>
+            <!-- <button id="calibrate-gaze-btn">🎯 Calibrate</button> -->
             <button id="gaze-debug-btn">🔧 Debug</button>
             
             <div id="camera-controls">
@@ -244,6 +263,24 @@
                 <div id="camera-diagnostics"></div>
             </div>
 
+            <div id="audio-controls">
+                <h4>🔊 Audio Settings</h4>
+                <div>
+                    <label for="master-volume">Master Volume:</label>
+                    <input type="range" id="master-volume" min="0" max="100" value="70">
+                    <span id="master-volume-value">70%</span>
+                </div>
+                <div>
+                    <label for="music-volume">Music Volume:</label>
+                    <input type="range" id="music-volume" min="0" max="100" value="30">
+                    <span id="music-volume-value">30%</span>
+                </div>
+                <div>
+                    <button id="audio-enable-btn">🔊 Enable Audio</button>
+                    <button id="audio-disable-btn" class="hidden">🔇 Disable Audio</button>
+                </div>
+            </div>
+
             <div id="gaze-info">
                 <h4>👁️ Gaze Detection</h4>
                 <div>Status: Disabled</div>
@@ -256,9 +293,14 @@
     <script src="js/audioManager.js"></script>
     <script src="js/cameraUtils.js"></script>
     <script src="js/blinkDetector.js"></script>
+    <script src="js/rotationDetector.js"></script>
+    <script src="js/bugSystem.js"></script>
     <script src="js/gazeDetector.js"></script>
     <script src="js/gazeCursor.js"></script>
     <script src="js/gazeDebugPanel.js"></script>
+    <script src="js/moleGuide.js"></script>
+    <script src="js/mainMenuMole.js"></script>
+    <script src="js/tutorialManager.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/game.js"></script>
 </body>
